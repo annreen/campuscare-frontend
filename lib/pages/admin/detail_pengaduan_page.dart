@@ -100,7 +100,7 @@ class _DetailPengaduanPageState extends State<DetailPengaduanPage> {
                       const SizedBox(height: 10),
 
                       DropdownButtonFormField<String>(
-                        value: status,
+                        initialValue: status,
                         items: const [
                           DropdownMenuItem(
                             value: "Menunggu",
@@ -133,37 +133,41 @@ class _DetailPengaduanPageState extends State<DetailPengaduanPage> {
 
                       const SizedBox(height: 10),
 
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => FullImagePage(
-                                imageUrl: widget.pengaduan.fotoUrl!,
-                              ),
-                            ),
-                          );
-                        },
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: Image.network(
-                            widget.pengaduan.fotoUrl!,
-                            width: double.infinity,
-                            height: 250,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) {
-                              return Container(
-                                height: 250,
-                                width: double.infinity,
-                                color: Colors.grey.shade200,
-                                child: const Center(
-                                  child: Text("Gagal memuat gambar"),
+                      if (widget.pengaduan.fotoUrl != null &&
+                          widget.pengaduan.fotoUrl!.isNotEmpty)
+                        GestureDetector(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => FullImagePage(
+                                  imageUrl: widget.pengaduan.fotoUrl!,
                                 ),
-                              );
-                            },
+                              ),
+                            );
+                          },
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: Image.network(
+                              widget.pengaduan.fotoUrl!,
+                              width: double.infinity,
+                              height: 250,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                        )
+                      else
+                        Container(
+                          height: 250,
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade200,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: const Center(
+                            child: Icon(Icons.image_not_supported, size: 60),
                           ),
                         ),
-                      ),
 
                       const SizedBox(height: 24),
 
@@ -182,6 +186,10 @@ class _DetailPengaduanPageState extends State<DetailPengaduanPage> {
                                     id: widget.pengaduan.id,
                                     status: status,
                                   );
+
+                                  print("ID: ${widget.pengaduan.id}");
+                                  print("Status Baru: $status");
+                                  print("Success: $success");
 
                                   if (!mounted) return;
 

@@ -22,6 +22,7 @@ class _TambahPengaduanPageState extends State<TambahPengaduanPage> {
   final _formKey = GlobalKey<FormState>();
   final PengaduanService pengaduanService = PengaduanService();
   bool loading = false;
+  String loadingText = "Mengirim pengaduan...";
   final judulController = TextEditingController();
   final lokasiController = TextEditingController();
   final deskripsiController = TextEditingController();
@@ -37,9 +38,25 @@ class _TambahPengaduanPageState extends State<TambahPengaduanPage> {
     );
 
     if (result != null) {
+      final file = result.files.first;
+
+      // Maksimal 5 MB
+      if (file.size > 5 * 1024 * 1024) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Ukuran foto maksimal 5 MB."),
+            backgroundColor: Colors.red,
+          ),
+        );
+
+        return;
+      }
+
       setState(() {
-        selectedFile = result.files.first;
-        imageBytes = result.files.first.bytes;
+        selectedFile = file;
+        imageBytes = file.bytes;
       });
     }
   }
@@ -56,6 +73,7 @@ class _TambahPengaduanPageState extends State<TambahPengaduanPage> {
 
     setState(() {
       loading = true;
+      loadingText = "Mengunggah foto...";
     });
 
     bool success = false;
@@ -66,12 +84,17 @@ class _TambahPengaduanPageState extends State<TambahPengaduanPage> {
         kategori: kategori!,
         lokasi: lokasiController.text.trim(),
         deskripsi: deskripsiController.text.trim(),
-        foto: imageBytes,
+        image: imageBytes,
         fileName: selectedFile?.name,
       );
     } catch (e) {
       debugPrint('submitPengaduan error: $e');
       success = false;
+      if (mounted) {
+        setState(() {
+          loadingText = "Menyimpan pengaduan...";
+        });
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -120,7 +143,7 @@ class _TambahPengaduanPageState extends State<TambahPengaduanPage> {
         child: Container(
           width: 950,
 
-          margin: const EdgeInsets.all(30), 
+          margin: const EdgeInsets.all(30),
 
           padding: const EdgeInsets.all(35),
 
@@ -162,7 +185,7 @@ class _TambahPengaduanPageState extends State<TambahPengaduanPage> {
                   const SizedBox(height: 8),
 
                   DropdownButtonFormField<String>(
-                    value: kategori,
+                    initialValue: kategori,
                     decoration: InputDecoration(
                       filled: true,
                       fillColor: Colors.grey.shade50,
@@ -325,6 +348,35 @@ class _TambahPengaduanPageState extends State<TambahPengaduanPage> {
 
                   const SizedBox(height: 30),
 
+                  if (selectedFile != null) ...[
+                    const SizedBox(height: 12),
+
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.image,
+                          color: AppColor.primary,
+                          size: 20,
+                        ),
+
+                        const SizedBox(width: 8),
+
+                        Expanded(
+                          child: Text(
+                            selectedFile!.name,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+
+                        Text(
+                          "${(selectedFile!.size / 1024 / 1024).toStringAsFixed(2)} MB",
+                          style: const TextStyle(color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  ],
+
                   SizedBox(
                     width: double.infinity,
                     height: 58,
@@ -340,13 +392,25 @@ class _TambahPengaduanPageState extends State<TambahPengaduanPage> {
                       onPressed: loading ? null : submitPengaduan,
                       icon: const Icon(Icons.send_rounded),
                       label: loading
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
+                          ? Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Text(
+                                  loadingText,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
                             )
                           : const Text(
                               "Kirim Pengaduan",

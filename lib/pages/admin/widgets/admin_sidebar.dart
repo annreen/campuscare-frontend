@@ -13,52 +13,59 @@ class AdminSidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 260,
-      color: Colors.white,
-      child: Column(
-        children: [
-          const SizedBox(height: 40),
+    return Drawer(
+      backgroundColor: Colors.white,
+      child: SafeArea(
+        child: Column(
+          children: [
+            const SizedBox(height: 40),
 
-          const Icon(
-            Icons.admin_panel_settings,
-            size: 60,
-            color: AppColor.primary,
-          ),
+            const Icon(
+              Icons.admin_panel_settings,
+              size: 60,
+              color: AppColor.primary,
+            ),
 
-          const SizedBox(height: 10),
+            const SizedBox(height: 10),
 
-          const Text(
-            "CampusCare",
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-          ),
+            const Text(
+              "CampusCare",
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            ),
 
-          const SizedBox(height: 40),
+            const SizedBox(height: 40),
 
-          menuItem(
-            index: 0,
-            icon: Icons.dashboard_outlined,
-            title: "Dashboard",
-          ),
+            menuItem(
+              index: 0,
+              icon: Icons.dashboard_outlined,
+              title: "Dashboard",
+            ),
 
-          menuItem(
-            index: 1,
-            icon: Icons.assignment_outlined,
-            title: "Kelola Pengaduan",
-          ),
+            menuItem(
+              index: 1,
+              icon: Icons.assignment_outlined,
+              title: "Kelola Pengaduan",
+            ),
 
-          menuItem(
-            index: 2,
-            icon: Icons.people_outline,
-            title: "Kelola Mahasiswa",
-          ),
+            menuItem(
+              index: 2,
+              icon: Icons.people_outline,
+              title: "Kelola Mahasiswa",
+            ),
 
-          const Spacer(),
+            menuItem(
+              index: 3,
+              icon: Icons.notifications_none,
+              title: "Notifikasi",
+            ),
 
-          menuItem(index: 3, icon: Icons.logout, title: "Logout"),
+            const Spacer(),
 
-          const SizedBox(height: 20),
-        ],
+            menuItem(index: 4, icon: Icons.logout, title: "Logout"),
+
+            const SizedBox(height: 20),
+          ],
+        ),
       ),
     );
   }

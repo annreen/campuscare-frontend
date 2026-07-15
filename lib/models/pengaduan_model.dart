@@ -1,8 +1,9 @@
 import 'simple_user_model.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class PengaduanModel {
-  final int id;
-  final int userId;
+  final String id;
+  final String userId;
   final SimpleUserModel? user;
   final String judul;
   final String kategori;
@@ -11,7 +12,7 @@ class PengaduanModel {
   final String? foto;
   final String? fotoUrl;
   final String status;
-  final String createdAt;
+  final Timestamp? createdAt;
 
   PengaduanModel({
     required this.id,
@@ -29,8 +30,8 @@ class PengaduanModel {
 
   factory PengaduanModel.fromJson(Map<String, dynamic> json) {
     return PengaduanModel(
-      id: json["id"] ?? 0,
-      userId: json["user_id"] ?? 0,
+      id: json["id"] ?? "",
+      userId: json["user_id"] ?? "",
       user: json["user"] != null
           ? SimpleUserModel.fromJson(json["user"])
           : null,
@@ -41,7 +42,7 @@ class PengaduanModel {
       foto: json["foto"],
       fotoUrl: json["foto_url"],
       status: json["status"] ?? "",
-      createdAt: json["created_at"] ?? "",
+      createdAt: json["created_at"],
     );
   }
 

@@ -40,7 +40,7 @@ class DetailPengaduanPage extends StatelessWidget {
 
               children: [
                 /// FOTO
-                if (pengaduan.fotoUrl != null)
+                if (pengaduan.fotoUrl != null && pengaduan.fotoUrl!.isNotEmpty)
                   GestureDetector(
                     onTap: () {
                       Navigator.push(
@@ -74,7 +74,12 @@ class DetailPengaduanPage extends StatelessWidget {
 
                 buildItem("Deskripsi", pengaduan.deskripsi),
 
-                buildItem("Tanggal", pengaduan.createdAt.substring(0, 10)),
+                buildItem(
+                  "Tanggal",
+                  pengaduan.createdAt != null
+                      ? "${pengaduan.createdAt!.toDate().day}/${pengaduan.createdAt!.toDate().month}/${pengaduan.createdAt!.toDate().year}"
+                      : "-",
+                ),
 
                 const SizedBox(height: 20),
 

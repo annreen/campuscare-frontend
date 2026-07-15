@@ -15,7 +15,7 @@ class KelolaPengaduanPage extends StatefulWidget {
 class _KelolaPengaduanPageState extends State<KelolaPengaduanPage> {
   final AdminService service = AdminService();
   final TextEditingController searchController = TextEditingController();
-  String selectedStatus = "";
+  String selectedStatus = "Semua";
 
   late Future<List<PengaduanModel>> futurePengaduan;
   @override
@@ -69,10 +69,7 @@ class _KelolaPengaduanPageState extends State<KelolaPengaduanPage> {
 
               onChanged: (value) {
                 setState(() {
-                  futurePengaduan = service.getSemuaPengaduan(
-                    search: value,
-                    status: selectedStatus,
-                  );
+                  futurePengaduan = service.getSemuaPengaduan();
                 });
               },
             ),
@@ -82,54 +79,43 @@ class _KelolaPengaduanPageState extends State<KelolaPengaduanPage> {
             Row(
               children: [
                 const Text(
-                  "Filter Status :",
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  "Status",
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                 ),
 
-                const SizedBox(width: 15),
+                const SizedBox(width: 8),
 
-                SizedBox(
-                  width: 220,
-
+                Expanded(
                   child: DropdownButtonFormField<String>(
                     value: selectedStatus,
-
+                    isExpanded: true,
+                    isDense: true,
                     decoration: InputDecoration(
-                      filled: true,
-                      fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
                       ),
                     ),
-
                     items: const [
-                      DropdownMenuItem(value: "", child: Text("Semua")),
-
+                      DropdownMenuItem(value: "Semua", child: Text("Semua")),
                       DropdownMenuItem(
                         value: "Menunggu",
                         child: Text("Menunggu"),
                       ),
-
                       DropdownMenuItem(
                         value: "Diproses",
                         child: Text("Diproses"),
                       ),
-
                       DropdownMenuItem(
                         value: "Selesai",
                         child: Text("Selesai"),
                       ),
                     ],
-
                     onChanged: (value) {
                       setState(() {
                         selectedStatus = value!;
-
-                        futurePengaduan = service.getSemuaPengaduan(
-                          search: searchController.text,
-                          status: selectedStatus,
-                        );
                       });
                     },
                   ),
@@ -152,15 +138,28 @@ class _KelolaPengaduanPageState extends State<KelolaPengaduanPage> {
                   }
 
                   final data = snapshot.data ?? [];
+                  List<PengaduanModel> filtered = data;
+                  if (searchController.text.isNotEmpty) {
+                    filtered = filtered.where((e) {
+                      return e.judul.toLowerCase().contains(
+                        searchController.text.toLowerCase(),
+                      );
+                    }).toList();
+                  }
+                  if (selectedStatus != "Semua") {
+                    filtered = filtered.where((e) {
+                      return e.status == selectedStatus;
+                    }).toList();
+                  }
 
                   if (data.isEmpty) {
                     return const Center(child: Text("Belum ada pengaduan."));
                   }
 
                   return ListView.builder(
-                    itemCount: data.length,
+                    itemCount: filtered.length,
                     itemBuilder: (context, index) {
-                      final item = data[index];
+                      final item = filtered[index];
 
                       return Card(
                         margin: const EdgeInsets.only(bottom: 16),
@@ -251,21 +250,33 @@ class _KelolaPengaduanPageState extends State<KelolaPengaduanPage> {
                             ],
                           ),
 
-                          trailing: ElevatedButton(
-                            onPressed: () async {
-                              await Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      DetailPengaduanPage(pengaduan: item),
+                          trailing: SizedBox(
+                            height: 36,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
                                 ),
-                              );
+                                minimumSize: Size.zero,
+                              ),
+                              onPressed: () async {
+                                await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        DetailPengaduanPage(pengaduan: item),
+                                  ),
+                                );
 
-                              setState(() {
-                                futurePengaduan = service.getSemuaPengaduan();
-                              });
-                            },
-                            child: const Text("Detail"),
+                                setState(() {
+                                  futurePengaduan = service.getSemuaPengaduan();
+                                });
+                              },
+                              child: const Text(
+                                "Detail",
+                                style: TextStyle(fontSize: 12),
+                              ),
+                            ),
                           ),
                         ),
                       );

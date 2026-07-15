@@ -1,117 +1,143 @@
-import 'dart:convert';
-
-import 'package:http/http.dart' as http;
-
-import '../config/api.dart';
 import '../models/pengaduan_model.dart';
-import 'auth_service.dart';
 import '../models/statistik_model.dart';
 import '../models/user_model.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class AdminService {
-  Future<List<PengaduanModel>> getSemuaPengaduan({
-    String search = "",
-    String status = "",
-    String lokasi = "",
-  }) async {
-    final token = await AuthService().getToken();
+  Future<List<PengaduanModel>> getSemuaPengaduan() async {
+    final snapshot = await FirebaseFirestore.instance
+        .collection("pengaduan")
+        .orderBy("created_at", descending: true)
+        .get();
 
-    final response = await http.get(
-      Uri.parse(
-        "${Api.adminPengaduan}"
-        "?search=$search"
-        "&status=$status"
-        "&lokasi=$lokasi",
-      ),
-      headers: {"Authorization": "Bearer $token", "Accept": "application/json"},
-    );
+    List<PengaduanModel> list = [];
 
-    if (response.statusCode == 200) {
-      final json = jsonDecode(response.body);
+    for (var doc in snapshot.docs) {
+      final data = doc.data();
 
-      return (json["data"] as List)
-          .map((e) => PengaduanModel.fromJson(e))
-          .toList();
+      Map<String, dynamic>? user;
+
+      if (data["user_id"] != null) {
+        final userDoc = await FirebaseFirestore.instance
+            .collection("users")
+            .doc(data["user_id"])
+            .get();
+
+        if (userDoc.exists) {
+          user = userDoc.data();
+        }
+      }
+
+      list.add(PengaduanModel.fromJson({"id": doc.id, ...data, "user": user}));
     }
 
-    throw Exception("Gagal mengambil data pengaduan");
+    return list;
   }
 
   Future<StatistikModel> getStatistik() async {
-    final token = await AuthService().getToken();
+    final snapshot = await FirebaseFirestore.instance
+        .collection("pengaduan")
+        .get();
 
-    final response = await http.get(
-      Uri.parse(Api.statistik),
-      headers: {"Authorization": "Bearer $token", "Accept": "application/json"},
-    );
-
-    if (response.statusCode == 200) {
-      final json = jsonDecode(response.body);
-
-      return StatistikModel.fromJson(json["data"]);
+    for (var doc in snapshot.docs) {
+      print("ID: ${doc.id}");
+      print(doc.data());
     }
 
-    throw Exception("Gagal mengambil statistik");
+    final data = snapshot.docs;
+
+    final total = data.length;
+
+    final menunggu = data
+        .where((e) => (e.data()["status"] ?? "") == "Menunggu")
+        .length;
+
+    final diproses = data
+        .where((e) => (e.data()["status"] ?? "") == "Diproses")
+        .length;
+
+    final selesai = data
+        .where((e) => (e.data()["status"] ?? "") == "Selesai")
+        .length;
+
+    return StatistikModel(
+      total: total,
+      menunggu: menunggu,
+      diproses: diproses,
+      selesai: selesai,
+    );
   }
 
   Future<List<PengaduanModel>> getPengaduanTerbaru() async {
-    final token = await AuthService().getToken();
+    final snapshot = await FirebaseFirestore.instance
+        .collection("pengaduan")
+        .orderBy("created_at", descending: true)
+        .limit(5)
+        .get();
 
-    final response = await http.get(
-      Uri.parse(Api.adminPengaduan),
-      headers: {"Authorization": "Bearer $token", "Accept": "application/json"},
-    );
+    return snapshot.docs.map((doc) {
+      return PengaduanModel.fromJson({"id": doc.id, ...doc.data()});
+    }).toList();
+  }
 
-    if (response.statusCode == 200) {
-      final json = jsonDecode(response.body);
+  Future<List<UserModel>> getMahasiswa() async {
+    final snapshot = await FirebaseFirestore.instance
+        .collection("users")
+        .where("role", isEqualTo: "mahasiswa")
+        .get();
 
-      final data = (json["data"] as List)
-          .map((e) => PengaduanModel.fromJson(e))
-          .toList();
+    return snapshot.docs.map((doc) {
+      return UserModel.fromJson({"id": doc.id, ...doc.data()});
+    }).toList();
+  }
 
-      return data.take(5).toList();
+  Future<bool> hapusMahasiswa(String id) async {
+    try {
+      await FirebaseFirestore.instance.collection("users").doc(id).delete();
+
+      return true;
+    } catch (e) {
+      print(e);
+      return false;
     }
-
-    throw Exception("Gagal mengambil pengaduan terbaru");
   }
 
-  Future<List<UserModel>> getMahasiswa({String search = ""}) async {
-    final token = await AuthService().getToken();
+  Future<bool> updateStatus({
+    required String id,
+    required String status,
+  }) async {
+    try {
+      final firestore = FirebaseFirestore.instance;
 
-    final response = await http.get(
-      Uri.parse("${Api.adminMahasiswa}?search=$search"),
-      headers: {"Authorization": "Bearer $token", "Accept": "application/json"},
-    );
+      // Ambil data pengaduan
+      final doc = await firestore.collection("pengaduan").doc(id).get();
 
-    if (response.statusCode == 200) {
-      final json = jsonDecode(response.body);
+      if (!doc.exists) return false;
 
-      return (json["data"] as List).map((e) => UserModel.fromJson(e)).toList();
+      final data = doc.data()!;
+
+      final userId = data["user_id"];
+      final judul = data["judul"];
+
+      // Update status pengaduan
+      await firestore.collection("pengaduan").doc(id).update({
+        "status": status,
+      });
+
+      // Buat notifikasi
+      await firestore.collection("notifications").add({
+        "role": "mahasiswa",
+        "user_id": userId,
+        "title": "Status Pengaduan",
+        "message": "Pengaduan \"$judul\" telah diubah menjadi $status.",
+        "is_read": false,
+        "created_at": FieldValue.serverTimestamp(),
+      });
+
+      return true;
+    } catch (e) {
+      print(e);
+      return false;
     }
-
-    throw Exception("Gagal mengambil data mahasiswa");
-  }
-
-  Future<bool> hapusMahasiswa(int id) async {
-    final token = await AuthService().getToken();
-
-    final response = await http.delete(
-      Uri.parse("${Api.adminMahasiswa}/$id"),
-      headers: {"Authorization": "Bearer $token", "Accept": "application/json"},
-    );
-
-    return response.statusCode == 200;
-  }
-
-  Future<bool> updateStatus({required int id, required String status}) async {
-    final token = await AuthService().getToken();
-
-    final response = await http.put(
-      Uri.parse("${Api.adminPengaduan}/$id/status"),
-      headers: {"Authorization": "Bearer $token", "Accept": "application/json"},
-      body: {"status": status},
-    );
-
-    return response.statusCode == 200;
   }
 }

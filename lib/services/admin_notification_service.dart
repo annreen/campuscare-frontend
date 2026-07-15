@@ -1,45 +1,27 @@
-import 'dart:convert';
-
-import 'package:http/http.dart' as http;
-
-import '../config/api.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/notification_model.dart';
-import 'auth_service.dart';
 
 class AdminNotificationService {
-  final AuthService authService = AuthService();
-
   Future<List<NotificationModel>> getNotifications() async {
-    final token = await authService.getToken();
+    final snapshot = await FirebaseFirestore.instance
+        .collection("notifications")
+        .where("role", isEqualTo: "admin")
+        .orderBy("created_at", descending: true)
+        .get();
 
-    final response = await http.get(
-      Uri.parse(Api.adminNotifications),
-      headers: {
-        "Authorization": "Bearer $token",
-        "Accept": "application/json",
-      },
-    );
-
-    if (response.statusCode == 200) {
-      final json = jsonDecode(response.body);
-
-      return (json["data"] as List)
-          .map((e) => NotificationModel.fromJson(e))
-          .toList();
-    }
-
-    return [];
+    return snapshot.docs.map((doc) {
+      return NotificationModel.fromJson(doc.id, {"id": doc.id, ...doc.data()});
+    }).toList();
   }
 
   Future<void> readAll() async {
-    final token = await authService.getToken();
+    final snapshot = await FirebaseFirestore.instance
+        .collection("notifications")
+        .where("is_read", isEqualTo: false)
+        .get();
 
-    await http.put(
-      Uri.parse(Api.adminReadNotifications),
-      headers: {
-        "Authorization": "Bearer $token",
-        "Accept": "application/json",
-      },
-    );
+    for (var doc in snapshot.docs) {
+      await doc.reference.update({"is_read": true});
+    }
   }
 }

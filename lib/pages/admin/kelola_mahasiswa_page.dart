@@ -36,15 +36,13 @@ class _KelolaMahasiswaPageState extends State<KelolaMahasiswaPage> {
           children: [
             TextField(
               controller: searchController,
+              onChanged: (value) {
+                setState(() {});
+              },
               decoration: const InputDecoration(
                 labelText: "Cari Mahasiswa",
                 prefixIcon: Icon(Icons.search),
               ),
-              onChanged: (value) {
-                setState(() {
-                  futureMahasiswa = adminService.getMahasiswa(search: value);
-                });
-              },
             ),
             const SizedBox(height: 20),
             Expanded(
@@ -60,16 +58,29 @@ class _KelolaMahasiswaPageState extends State<KelolaMahasiswaPage> {
                   }
 
                   final data = snapshot.data ?? [];
+                  List<UserModel> filtered = data;
+
+                  if (searchController.text.isNotEmpty) {
+                    filtered = data.where((user) {
+                      final keyword = searchController.text
+                          .trim()
+                          .toLowerCase();
+
+                      return user.name.toLowerCase().contains(keyword) ||
+                          user.nim.toLowerCase().contains(keyword) ||
+                          user.email.toLowerCase().contains(keyword);
+                    }).toList();
+                  }
 
                   if (data.isEmpty) {
                     return const Center(child: Text("Belum ada mahasiswa."));
                   }
 
                   return ListView.builder(
-                    itemCount: data.length,
+                    itemCount: filtered.length,
 
                     itemBuilder: (context, index) {
-                      final user = data[index];
+                      final user = filtered[index];
 
                       return Card(
                         margin: const EdgeInsets.only(bottom: 15),

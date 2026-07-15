@@ -122,7 +122,11 @@ class _RiwayatPageState extends State<RiwayatPage> {
                             Text("Kategori : ${item.kategori}"),
                             const SizedBox(height: 8),
                             Text(
-                              item.createdAt.substring(0, 10),
+                              item.createdAt != null
+                                  ? "${item.createdAt!.toDate().day.toString().padLeft(2, '0')}/"
+                                        "${item.createdAt!.toDate().month.toString().padLeft(2, '0')}/"
+                                        "${item.createdAt!.toDate().year}"
+                                  : "-",
                               style: const TextStyle(color: Colors.grey),
                             ),
                             const SizedBox(height: 15),

@@ -24,25 +24,31 @@ class AdminStatisticCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
 
       decoration: BoxDecoration(
         color: Colors.white,
-
         borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black12,
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
 
       child: Row(
         children: [
           CircleAvatar(
-            radius: 28,
+            radius: 22,
 
             backgroundColor: color.withOpacity(.15),
 
             child: Icon(icon, color: color),
           ),
 
-          const SizedBox(width: 18),
+          const SizedBox(width: 14),
 
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -56,7 +62,7 @@ class AdminStatisticCard extends StatelessWidget {
                 total.toString(),
 
                 style: const TextStyle(
-                  fontSize: 28,
+                  fontSize: 22,
 
                   fontWeight: FontWeight.bold,
                 ),

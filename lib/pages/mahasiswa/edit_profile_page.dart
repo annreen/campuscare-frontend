@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-
 import '../../config/app_color.dart';
 import '../../services/auth_service.dart';
-import '../../models/user_model.dart';
 
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
@@ -12,34 +10,145 @@ class EditProfilePage extends StatefulWidget {
 }
 
 class _EditProfilePageState extends State<EditProfilePage> {
-  final nameController = TextEditingController();
-  final emailController = TextEditingController();
   final AuthService authService = AuthService();
 
+  final nameController = TextEditingController();
+  final emailController = TextEditingController();
+  final nimController = TextEditingController();
+
   bool loading = false;
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColor.background,
+      appBar: AppBar(
+        title: const Text('Edit Profil'),
+        backgroundColor: AppColor.primary,
+        foregroundColor: Colors.white,
+        elevation: 0,
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              "Nama Lengkap",
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+
+            const SizedBox(height: 6),
+
+            TextField(
+              controller: nameController,
+              decoration: InputDecoration(
+                hintText: "Masukkan nama lengkap",
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            const Text(
+              "Email",
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+
+            const SizedBox(height: 6),
+
+            TextField(
+              controller: emailController,
+              decoration: InputDecoration(
+                hintText: "Masukkan email",
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            const Text(
+              "NIM",
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+
+            const SizedBox(height: 6),
+
+            TextField(
+              controller: nimController,
+              readOnly: true,
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: Colors.grey.shade100,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 30),
+
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                onPressed: loading ? null : simpanProfile,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColor.primary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: loading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text(
+                        "Simpan Perubahan",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
     super.initState();
-
     loadUser();
   }
 
   Future<void> loadUser() async {
-    final user = await AuthService().getUser();
+    final user = await authService.getUser();
 
     nameController.text = user.name;
     emailController.text = user.email;
+    nimController.text = user.nim;
 
-    setState(() {});
+    if (mounted) {
+      setState(() {});
+    }
   }
 
-  Future<void> saveProfile() async {
+  Future<void> simpanProfile() async {
     if (nameController.text.isEmpty || emailController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Nama dan Email wajib diisi.")),
       );
-
       return;
     }
 
@@ -47,7 +156,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       loading = true;
     });
 
-    final success = await authService.updateProfile(
+    final berhasil = await authService.updateProfile(
       name: nameController.text.trim(),
       email: emailController.text.trim(),
     );
@@ -58,28 +167,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
     if (!mounted) return;
 
-    if (success) {
-      // Ambil data user lama
-      final user = await authService.getUser();
-
-      // Update SharedPreferences dengan data baru
-      await authService.saveUser(
-        UserModel(
-          id: user.id,
-          name: nameController.text.trim(),
-          email: emailController.text.trim(),
-          nim: user.nim,
-          role: user.role,
-        ),
-      );
-
-      if (!mounted) return;
-
+    if (berhasil) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Profil berhasil diperbarui.")),
       );
 
-      Navigator.pop(context, true);
+      Navigator.pop(context);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Gagal memperbarui profil.")),
@@ -88,66 +181,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColor.background,
-
-      appBar: AppBar(title: const Text("Edit Profil")),
-
-      body: Center(
-        child: Container(
-          width: 650,
-
-          padding: const EdgeInsets.all(30),
-
-          child: Column(
-            children: [
-              CircleAvatar(
-                radius: 45,
-                child: Text(
-                  nameController.text.isEmpty
-                      ? "A"
-                      : nameController.text[0].toUpperCase(),
-                ),
-              ),
-
-              const SizedBox(height: 30),
-
-              TextField(
-                controller: nameController,
-
-                decoration: const InputDecoration(labelText: "Nama"),
-              ),
-
-              const SizedBox(height: 20),
-
-              TextField(
-                controller: emailController,
-
-                decoration: const InputDecoration(labelText: "Email"),
-              ),
-
-              const SizedBox(height: 30),
-
-              SizedBox(
-                width: double.infinity,
-
-                height: 50,
-
-                child: ElevatedButton(
-                  onPressed: loading ? null : saveProfile,
-
-                  child: loading
-                      ? const CircularProgressIndicator(
-                          color: Color.fromARGB(255, 254, 242, 242),
-                        )
-                      : const Text("Simpan"),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  void dispose() {
+    nameController.dispose();
+    emailController.dispose();
+    nimController.dispose();
+    super.dispose();
   }
 }

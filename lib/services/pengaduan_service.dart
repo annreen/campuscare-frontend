@@ -1,65 +1,42 @@
-import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:async';
-
-import 'package:http/http.dart' as http;
-
-import '../config/api.dart';
 import '../models/pengaduan_model.dart';
-import 'auth_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'cloudinary_service.dart';
 
 class PengaduanService {
-  final AuthService authService = AuthService();
-
-  // ==========================
-  // Header Authorization
-  // ==========================
-  Future<Map<String, String>> _header() async {
-    final token = await authService.getToken();
-
-    return {"Accept": "application/json", "Authorization": "Bearer $token"};
-  }
-
-  // ==========================
-  // Dashboard Mahasiswa
-  // ==========================
-  Future<Map<String, dynamic>> dashboard() async {
-    final response = await http.get(
-      Uri.parse(Api.dashboard),
-      headers: await _header(),
-    );
-
-    return jsonDecode(response.body);
-  }
+  final CloudinaryService cloudinaryService = CloudinaryService();
 
   // ==========================
   // Semua Pengaduan
   // ==========================
   Future<List<PengaduanModel>> getPengaduan() async {
-    final response = await http.get(
-      Uri.parse(Api.pengaduan),
-      headers: await _header(),
-    );
+    final uid = FirebaseAuth.instance.currentUser!.uid;
 
-    final json = jsonDecode(response.body);
+    final snapshot = await FirebaseFirestore.instance
+        .collection("pengaduan")
+        .where("user_id", isEqualTo: uid)
+        .orderBy("created_at", descending: true)
+        .get();
 
-    List data = json["data"];
+    return snapshot.docs.map((doc) {
+      final data = doc.data();
 
-    return data.map((e) => PengaduanModel.fromJson(e)).toList();
+      return PengaduanModel.fromJson({"id": doc.id, ...data});
+    }).toList();
   }
 
   // ==========================
   // Detail Pengaduan
   // ==========================
-  Future<PengaduanModel> detail(int id) async {
-    final response = await http.get(
-      Uri.parse("${Api.pengaduan}/$id"),
-      headers: await _header(),
-    );
+  Future<PengaduanModel> detail(String id) async {
+    final doc = await FirebaseFirestore.instance
+        .collection("pengaduan")
+        .doc(id)
+        .get();
 
-    final json = jsonDecode(response.body);
-
-    return PengaduanModel.fromJson(json["data"]);
+    return PengaduanModel.fromJson({"id": doc.id, ...doc.data()!});
   }
 
   // ==========================
@@ -70,50 +47,73 @@ class PengaduanService {
     required String kategori,
     required String lokasi,
     required String deskripsi,
-    Uint8List? foto,
+    Uint8List? image,
     String? fileName,
   }) async {
-    final token = await authService.getToken();
-
-    final request = http.MultipartRequest("POST", Uri.parse(Api.pengaduan));
-
-    request.headers["Authorization"] = "Bearer $token";
-    request.headers["Accept"] = "application/json";
-
-    request.fields["judul"] = judul;
-    request.fields["kategori"] = kategori;
-    request.fields["lokasi"] = lokasi;
-    request.fields["deskripsi"] = deskripsi;
-
-    if (foto != null) {
-      request.files.add(
-        http.MultipartFile.fromBytes(
-          "foto",
-          foto,
-          filename: fileName ?? "foto.jpg",
-        ),
-      );
-    }
-
     try {
-      final streamedResponse = await request.send().timeout(
-        const Duration(seconds: 30),
-      );
+      final uid = FirebaseAuth.instance.currentUser!.uid;
+      String? fotoUrl;
 
-      final responseBody = await streamedResponse.stream.bytesToString();
-      // Consider 200 or 201 as success from Laravel
-      if (streamedResponse.statusCode == 200 ||
-          streamedResponse.statusCode == 201) {
-        return true;
-      } else {
-        throw Exception(
-          "Status: ${streamedResponse.statusCode}\n$responseBody",
+      if (image != null) {
+        fotoUrl = await cloudinaryService.uploadImage(
+          imageBytes: image,
+          fileName: fileName ?? "pengaduan.jpg",
         );
       }
-    } on TimeoutException {
-      // request timed out
+      final doc = await FirebaseFirestore.instance.collection("pengaduan").add({
+        "user_id": uid,
+        "judul": judul,
+        "kategori": kategori,
+        "lokasi": lokasi,
+        "deskripsi": deskripsi,
+        "status": "Menunggu",
+        "foto": fotoUrl,
+        "foto_url": fotoUrl,
+        "created_at": FieldValue.serverTimestamp(),
+      });
+
+      final userDoc = await FirebaseFirestore.instance
+          .collection("users")
+          .doc(uid)
+          .get();
+
+      final nama = userDoc.data()?["name"] ?? "Mahasiswa";
+
+      await FirebaseFirestore.instance.collection("notifications").add({
+        "role": "admin",
+        "title": "Pengaduan Baru",
+        "message": "$nama mengirim pengaduan \"$judul\"",
+        "user_id": uid,
+        "pengaduan_id": doc.id,
+        "is_read": false,
+        "created_at": FieldValue.serverTimestamp(),
+      });
+
+      return true;
+    } catch (e) {
+      print(e);
       return false;
-    } catch (_) {
+    }
+  }
+
+  Future<bool> edit({
+    required String id,
+    required String judul,
+    required String kategori,
+    required String lokasi,
+    required String deskripsi,
+  }) async {
+    try {
+      await FirebaseFirestore.instance.collection("pengaduan").doc(id).update({
+        "judul": judul,
+        "kategori": kategori,
+        "lokasi": lokasi,
+        "deskripsi": deskripsi,
+      });
+
+      return true;
+    } catch (e) {
+      print(e);
       return false;
     }
   }
@@ -121,12 +121,14 @@ class PengaduanService {
   // ==========================
   // Hapus
   // ==========================
-  Future<bool> hapus(int id) async {
-    final response = await http.delete(
-      Uri.parse("${Api.pengaduan}/$id"),
-      headers: await _header(),
-    );
+  Future<bool> hapus(String id) async {
+    try {
+      await FirebaseFirestore.instance.collection("pengaduan").doc(id).delete();
 
-    return response.statusCode == 200;
+      return true;
+    } catch (e) {
+      print(e);
+      return false;
+    }
   }
 }

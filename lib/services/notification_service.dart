@@ -1,40 +1,23 @@
-import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
-import 'package:http/http.dart' as http;
-
-import '../config/api.dart';
 import '../models/notification_model.dart';
-import 'auth_service.dart';
 
 class NotificationService {
-  final AuthService authService = AuthService();
+  final firestore = FirebaseFirestore.instance;
 
   Future<List<NotificationModel>> getNotifications() async {
-    final token = await authService.getToken();
+    final uid = FirebaseAuth.instance.currentUser!.uid;
 
-    final response = await http.get(
-      Uri.parse(Api.notifications),
-      headers: {"Authorization": "Bearer $token", "Accept": "application/json"},
-    );
+    final snapshot = await firestore
+        .collection("notifications")
+        .where("role", isEqualTo: "mahasiswa")
+        .where("user_id", isEqualTo: uid)
+        .orderBy("created_at", descending: true)
+        .get();
 
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-
-      return (data["data"] as List)
-          .map((e) => NotificationModel.fromJson(e))
-          .toList();
-    }
-
-    return [];
-  }
-
-  Future<void> readAll() async {
-    final token = await authService.getToken();
-
-    await http.put(
-      Uri.parse(Api.baseUrl + "/notifications/read-all"),
-
-      headers: {"Authorization": "Bearer $token", "Accept": "application/json"},
-    );
+    return snapshot.docs
+        .map((e) => NotificationModel.fromJson(e.id, e.data()))
+        .toList();
   }
 }

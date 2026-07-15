@@ -7,9 +7,16 @@ import 'config/app_color.dart';
 import 'package:timeago/timeago.dart' as timeago;
 import 'package:timeago/src/messages/id_messages.dart';
 import 'pages/admin/dashboard_admin.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
   timeago.setLocaleMessages('id', IdMessages());
+
   runApp(const MyApp());
 }
 
@@ -60,8 +67,6 @@ class _SplashPageState extends State<SplashPage> {
   Future<void> checkLogin() async {
     final login = await authService.isLogin();
     final user = await authService.getUser();
-
-    await Future.delayed(const Duration(seconds: 2));
 
     if (!mounted) return;
 

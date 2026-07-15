@@ -1,9 +1,6 @@
-import 'dart:convert';
-
-import 'package:http/http.dart' as http;
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import '../config/api.dart';
 import '../models/user_model.dart';
 
 class AuthService {
@@ -11,29 +8,54 @@ class AuthService {
   // LOGIN
   // ==========================
   Future<Map<String, dynamic>> login({
-    required String nim,
+    required String email,
     required String password,
   }) async {
-    final response = await http.post(
-      Uri.parse(Api.login),
-      headers: {"Accept": "application/json"},
-      body: {"nim": nim, "password": password},
-    );
+    try {
+      // Login ke Firebase Authentication
+      final credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
 
-    final data = jsonDecode(response.body);
+      final uid = credential.user!.uid;
 
-    if (response.statusCode == 200) {
-      await saveToken(data["token"]);
-      await saveUser(UserModel.fromJson(data["user"]));
+      // Ambil data user dari Firestore
+      final doc = await FirebaseFirestore.instance
+          .collection("users")
+          .doc(uid)
+          .get();
 
-      return {
-        "success": true,
-        "user": UserModel.fromJson(data["user"]),
-        "message": data["message"],
-      };
+      if (!doc.exists) {
+        return {"success": false, "message": "Data pengguna tidak ditemukan."};
+      }
+
+      final data = doc.data()!;
+
+      final user = UserModel(
+        id: uid,
+        name: data["name"],
+        nim: data["nim"],
+        email: data["email"],
+        role: data["role"],
+      );
+
+      await saveUser(user);
+
+      return {"success": true, "user": user, "message": "Login berhasil"};
+    } on FirebaseAuthException catch (e) {
+      String message = "Login gagal";
+
+      if (e.code == "user-not-found") {
+        message = "Email tidak terdaftar";
+      } else if (e.code == "wrong-password") {
+        message = "Password salah";
+      } else if (e.code == "invalid-credential") {
+        message = "Email atau password salah";
+      }
+
+      return {"success": false, "message": message};
     }
-
-    return {"success": false, "message": data["message"] ?? "Login gagal"};
   }
 
   // ==========================
@@ -46,32 +68,47 @@ class AuthService {
     required String password,
     required String passwordConfirmation,
   }) async {
-    final response = await http.post(
-      Uri.parse(Api.register),
-      headers: {"Accept": "application/json"},
-      body: {
+    try {
+      if (password != passwordConfirmation) {
+        return {"success": false, "message": "Konfirmasi password tidak sama."};
+      }
+
+      // Membuat akun Firebase Authentication
+      final credential = await FirebaseAuth.instance
+          .createUserWithEmailAndPassword(email: email, password: password);
+
+      final uid = credential.user!.uid;
+
+      // Simpan data user ke Firestore
+      await FirebaseFirestore.instance.collection("users").doc(uid).set({
         "name": name,
         "nim": nim,
         "email": email,
-        "password": password,
-        "password_confirmation": passwordConfirmation,
-      },
-    );
+        "role": "mahasiswa",
+      });
 
-    final data = jsonDecode(response.body);
+      final user = UserModel(
+        id: uid,
+        name: name,
+        nim: nim,
+        email: email,
+        role: "mahasiswa",
+      );
 
-    if (response.statusCode == 201) {
-      await saveToken(data["token"]);
-      await saveUser(UserModel.fromJson(data["user"]));
+      await saveUser(user);
 
-      return {
-        "success": true,
-        "user": UserModel.fromJson(data["user"]),
-        "message": data["message"],
-      };
+      return {"success": true, "user": user, "message": "Registrasi berhasil"};
+    } on FirebaseAuthException catch (e) {
+      String message = "Registrasi gagal";
+
+      if (e.code == "email-already-in-use") {
+        message = "Email sudah digunakan.";
+      } else if (e.code == "weak-password") {
+        message = "Password terlalu lemah.";
+      }
+
+      return {"success": false, "message": message};
     }
-
-    return {"success": false, "message": data["message"] ?? "Registrasi gagal"};
   }
 
   // ==========================
@@ -88,6 +125,7 @@ class AuthService {
   Future<void> saveUser(UserModel user) async {
     final pref = await SharedPreferences.getInstance();
 
+    await pref.setString("id", user.id);
     await pref.setString("name", user.name);
     await pref.setString("nim", user.nim);
     await pref.setString("email", user.email);
@@ -106,7 +144,7 @@ class AuthService {
     final pref = await SharedPreferences.getInstance();
 
     return UserModel(
-      id: 0,
+      id: pref.getString("id") ?? "",
       name: pref.getString("name") ?? "",
       nim: pref.getString("nim") ?? "",
       email: pref.getString("email") ?? "",
@@ -118,25 +156,14 @@ class AuthService {
   // CEK LOGIN
   // ==========================
   Future<bool> isLogin() async {
-    final token = await getToken();
-    return token != null;
+    return FirebaseAuth.instance.currentUser != null;
   }
 
   // ==========================
   // LOGOUT
   // ==========================
   Future<void> logout() async {
-    final token = await getToken();
-
-    if (token != null) {
-      await http.post(
-        Uri.parse(Api.logout),
-        headers: {
-          "Authorization": "Bearer $token",
-          "Accept": "application/json",
-        },
-      );
-    }
+    await FirebaseAuth.instance.signOut();
 
     final pref = await SharedPreferences.getInstance();
     await pref.clear();
@@ -146,27 +173,27 @@ class AuthService {
     required String name,
     required String email,
   }) async {
-    final token = await getToken();
+    try {
+      final uid = FirebaseAuth.instance.currentUser!.uid;
 
-    final response = await http.put(
-      Uri.parse(Api.profile),
-      headers: {
-        "Authorization": "Bearer $token",
-        "Accept": "application/json",
-        "Content-Type": "application/json",
-      },
-      body: jsonEncode({"name": name, "email": email}),
-    );
+      await FirebaseFirestore.instance.collection("users").doc(uid).update({
+        "name": name,
+        "email": email,
+      });
 
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
+      final user = UserModel(
+        id: uid,
+        name: name,
+        nim: (await getUser()).nim,
+        email: email,
+        role: (await getUser()).role,
+      );
 
-      // Simpan data user terbaru ke SharedPreferences
-      await saveUser(UserModel.fromJson(data["user"]));
+      await saveUser(user);
 
       return true;
+    } catch (e) {
+      return false;
     }
-
-    return false;
   }
 }
